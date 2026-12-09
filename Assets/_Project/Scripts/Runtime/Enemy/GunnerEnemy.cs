@@ -4,6 +4,7 @@ namespace OutlawKatana
 {
     /// <summary>
     /// 제자리에서 쏘는 원거리 적. 빨간 조준선으로 겨눈 뒤, 발사 직전 일정 시간 동안 조준선이 점멸하고 발사한다.
+    /// 사격은 히트스캔이며, 맞는 순간 플레이어가 패리하면 피해가 사수에게 돌아온다.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public sealed class GunnerEnemy : MonoBehaviour
@@ -15,9 +16,10 @@ namespace OutlawKatana
             Cooldown,
         }
 
-        [SerializeField] private Bullet bulletPrefab;
         [SerializeField] private Transform muzzle;
         [SerializeField] private LineRenderer aimLine;
+        [SerializeField] private Material tracerMaterial;
+        [SerializeField] private Material parryTracerMaterial;
 
         [Header("조준")]
         [SerializeField] private float engageRange = 16f;
@@ -33,13 +35,22 @@ namespace OutlawKatana
         [SerializeField] private LayerMask sightMask = ~0;
 
         [Header("발사")]
-        [SerializeField] private float bulletSpeed = 30f;
-        [SerializeField] private float bulletDamage = 1f;
+        [SerializeField] private float shotDamage = 1f;
+        [Tooltip("패리당했을 때 자신이 받는 피해 배수.")]
+        [SerializeField] private float reflectDamageMultiplier = 3f;
         [SerializeField] private float cooldown = 1.5f;
+        [SerializeField] private float tracerWidth = 0.14f;
+        [SerializeField] private float tracerTime = 0.08f;
 
+        private Health health;
         private State state;
         private float timer;
         private Vector3 aimDirection = Vector3.forward;
+
+        private void Awake()
+        {
+            health = GetComponent<Health>();
+        }
 
         private void OnEnable()
         {
@@ -144,8 +155,39 @@ namespace OutlawKatana
 
         private void Fire()
         {
-            Bullet bullet = Instantiate(bulletPrefab, muzzle.position, Quaternion.LookRotation(aimDirection, Vector3.up));
-            bullet.Launch(Team.Enemy, transform, aimDirection, bulletSpeed, bulletDamage);
+            Vector3 start = muzzle.position;
+            Vector3 end = start + aimDirection * maxLineLength;
+            bool parried = false;
+            Health victim = null;
+
+            if (Physics.Raycast(start, aimDirection, out RaycastHit hit, maxLineLength, sightMask,
+                    QueryTriggerInteraction.Ignore))
+            {
+                end = hit.point;
+                victim = hit.collider.GetComponentInParent<Health>();
+            }
+
+            if (victim != null && victim.Team != health.Team)
+            {
+                var parry = victim.GetComponent<PlayerAttack>();
+                parried = parry != null && parry.TryParry(transform.position);
+            }
+            else
+            {
+                victim = null;
+            }
+
+            // 피해 처리로 이 오브젝트가 꺼질 수 있으므로 궤적을 먼저 만든다.
+            ShotTracer.Spawn(start, end, parried ? parryTracerMaterial : tracerMaterial, tracerWidth, tracerTime);
+
+            if (parried)
+            {
+                health.TakeDamage(new DamageInfo(shotDamage * reflectDamageMultiplier, -aimDirection, victim.gameObject));
+            }
+            else if (victim != null)
+            {
+                victim.TakeDamage(new DamageInfo(shotDamage, aimDirection, gameObject));
+            }
         }
 
         private void Enter(State next)

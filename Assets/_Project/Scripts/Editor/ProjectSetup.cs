@@ -20,8 +20,6 @@ namespace OutlawKatana.Editor
         private const string PipelinePath = SettingsFolder + "/URP_Asset.asset";
         private const string InputPath = Root + "/Input/GameInput.inputactions";
         private const string ScenePath = SceneFolder + "/Sandbox.unity";
-        private const string PrefabFolder = Root + "/Prefabs";
-        private const string BulletPath = PrefabFolder + "/Bullet.prefab";
         private const string LitShader = "Universal Render Pipeline/Lit";
         private const string UnlitShader = "Universal Render Pipeline/Unlit";
 
@@ -87,7 +85,6 @@ namespace OutlawKatana.Editor
 
             EnsureFolder(MaterialFolder);
             EnsureFolder(SceneFolder);
-            EnsureFolder(PrefabFolder);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -182,14 +179,13 @@ namespace OutlawKatana.Editor
             player.AddComponent<HitFlash>();
 
             // 적
-            Bullet bulletPrefab = GetOrCreateBulletPrefab();
             var enemies = new GameObject("Enemies");
             Health[] units =
             {
                 playerHealth,
-                BuildGunner(enemies.transform, bulletPrefab, new Vector3(0f, 0f, 6.5f)),
-                BuildGunner(enemies.transform, bulletPrefab, new Vector3(-8f, 0f, -2f)),
-                BuildGunner(enemies.transform, bulletPrefab, new Vector3(8.5f, 0f, 1f)),
+                BuildGunner(enemies.transform, new Vector3(0f, 0f, 6.5f)),
+                BuildGunner(enemies.transform, new Vector3(-8f, 0f, -2f)),
+                BuildGunner(enemies.transform, new Vector3(8.5f, 0f, 1f)),
             };
 
             var director = new GameObject("Sandbox Director").AddComponent<SandboxDirector>();
@@ -227,7 +223,7 @@ namespace OutlawKatana.Editor
             return player;
         }
 
-        private static Health BuildGunner(Transform parent, Bullet bulletPrefab, Vector3 position)
+        private static Health BuildGunner(Transform parent, Vector3 position)
         {
             Material cloth = GetOrCreateMaterial("EnemyCloth", new Color(0.55f, 0.13f, 0.12f));
             Material hat = GetOrCreateMaterial("EnemyHat", new Color(0.12f, 0.1f, 0.1f));
@@ -271,37 +267,14 @@ namespace OutlawKatana.Editor
             gunner.AddComponent<HitFlash>();
 
             var brain = gunner.AddComponent<GunnerEnemy>();
-            SetReference(brain, "bulletPrefab", bulletPrefab);
             SetReference(brain, "muzzle", muzzle);
             SetReference(brain, "aimLine", line);
+            SetReference(brain, "tracerMaterial",
+                GetOrCreateMaterial("Tracer", new Color(1f, 0.85f, 0.3f), UnlitShader));
+            SetReference(brain, "parryTracerMaterial",
+                GetOrCreateMaterial("ParryTracer", new Color(0.6f, 0.95f, 1f), UnlitShader));
 
             return health;
-        }
-
-        private static Bullet GetOrCreateBulletPrefab()
-        {
-            var existing = AssetDatabase.LoadAssetAtPath<Bullet>(BulletPath);
-            if (existing != null)
-            {
-                return existing;
-            }
-
-            GameObject bullet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            bullet.name = "Bullet";
-            bullet.transform.localScale = new Vector3(0.25f, 0.25f, 0.6f);
-            bullet.GetComponent<Collider>().isTrigger = true;
-            var renderer = bullet.GetComponent<Renderer>();
-            renderer.sharedMaterial = GetOrCreateMaterial("Bullet", new Color(1f, 0.85f, 0.3f), UnlitShader);
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-
-            var body = bullet.AddComponent<Rigidbody>();
-            body.isKinematic = true;
-            body.useGravity = false;
-            bullet.AddComponent<Bullet>();
-
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(bullet, BulletPath);
-            Object.DestroyImmediate(bullet);
-            return prefab.GetComponent<Bullet>();
         }
 
         private static void CreateVisual(PrimitiveType type, string name, Transform parent, Material material,
