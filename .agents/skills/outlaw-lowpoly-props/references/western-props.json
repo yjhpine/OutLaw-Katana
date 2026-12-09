@@ -1,0 +1,52 @@
+{
+  "set": "western-frontier-props",
+  "style": "Stylized low-poly frontier props for a top-down 3D game with pixel rendering. Favor flat faces, strong readable silhouettes, broad color blocks, and sparse wear. Use warm dusty wood and charcoal iron. Keep silhouettes distinct within the set.",
+  "reference_image": "One isolated object, fully visible, centered against a plain neutral background. Use an elevated three-quarter view so the top silhouette and one side are both clear. No pedestal, cast shadow, text, scenery, or extra objects.",
+  "props": [
+    {
+      "id": "wooden-crate",
+      "name": "나무 상자",
+      "size_m": {
+        "width": 0.75,
+        "depth": 0.65,
+        "height": 0.65
+      },
+      "target_triangles": {
+        "min": 500,
+        "max": 800
+      },
+      "pivot": "bottom-center",
+      "prompt": "A closed rectangular pine shipping crate with broad planks and two chunky diagonal braces. Warm dusty brown. The blocky square silhouette reads from above. Use simple raised braces and keep corner hardware minimal."
+    },
+    {
+      "id": "barrel",
+      "name": "술통",
+      "size_m": {
+        "width": 0.6,
+        "depth": 0.6,
+        "height": 0.9
+      },
+      "target_triangles": {
+        "min": 600,
+        "max": 1000
+      },
+      "pivot": "bottom-center",
+      "prompt": "An upright wooden saloon barrel with a broad round top and subtly bulging faceted oak staves. Two wide dark iron hoops, a plain wooden lid. Keep the round silhouette distinct from the crate."
+    },
+    {
+      "id": "iron-lantern",
+      "name": "철제 랜턴",
+      "size_m": {
+        "width": 0.22,
+        "depth": 0.22,
+        "height": 0.38
+      },
+      "target_triangles": {
+        "min": 800,
+        "max": 1400
+      },
+      "pivot": "bottom-center",
+      "prompt": "A small squat old-west iron lantern with a broad beveled cap, thick cage posts, a chunky loop handle, and one muted warm amber insert. Use solid amber color and simple forms. Keep empty space inside the handle legible and keep the body dark. No flames, glow halo, or transparent glass."
+    }
+  ]
+}
