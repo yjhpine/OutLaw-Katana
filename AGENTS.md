@@ -26,3 +26,4 @@
 
 - Unity 6.3 LTS(6000.3), URP, Input System(신규 입력만 사용), Cinemachine 3을 쓴다. Unity 프로젝트 루트는 저장소 루트다.
 - 직접 만든 에셋은 `Assets/_Project/` 아래에 둔다. 런타임 코드는 `Scripts/Runtime`(어셈블리 `OutlawKatana.Runtime`, 네임스페이스 `OutlawKatana`)에 둔다.
+- URP 에셋과 테스트 씬(`Scenes/Sandbox`)은 에디터 메뉴 `OutlawKatana > Setup > Run All`로 생성한다. 씬 구성을 바꿀 때는 `Scripts/Editor/ProjectSetup.cs`를 고친다.

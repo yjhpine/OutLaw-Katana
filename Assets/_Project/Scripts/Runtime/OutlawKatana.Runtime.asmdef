@@ -3,7 +3,8 @@
     "rootNamespace": "OutlawKatana",
     "references": [
         "Unity.InputSystem",
-        "Unity.Cinemachine"
+        "Unity.Cinemachine",
+        "UnityEngine.UI"
     ],
     "autoReferenced": true
 }
