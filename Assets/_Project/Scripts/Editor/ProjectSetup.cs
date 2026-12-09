@@ -20,6 +20,10 @@ namespace OutlawKatana.Editor
         private const string PipelinePath = SettingsFolder + "/URP_Asset.asset";
         private const string InputPath = Root + "/Input/GameInput.inputactions";
         private const string ScenePath = SceneFolder + "/Sandbox.unity";
+        private const string PrefabFolder = Root + "/Prefabs";
+        private const string BulletPath = PrefabFolder + "/Bullet.prefab";
+        private const string LitShader = "Universal Render Pipeline/Lit";
+        private const string UnlitShader = "Universal Render Pipeline/Unlit";
 
         private const float CameraPitch = 50f;
         private const float CameraDistance = 30f;
@@ -83,6 +87,7 @@ namespace OutlawKatana.Editor
 
             EnsureFolder(MaterialFolder);
             EnsureFolder(SceneFolder);
+            EnsureFolder(PrefabFolder);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -153,6 +158,44 @@ namespace OutlawKatana.Editor
             SetReference(aim, "pixelCamera", pixelCamera);
             SetReference(aim, "body", body);
 
+            // 전투
+            var playerHealth = player.AddComponent<Health>();
+            SetEnum(playerHealth, "team", (int)Team.Player);
+            SetFloat(playerHealth, "maxHealth", 5f);
+
+            var slashObject = new GameObject("SlashArc");
+            slashObject.transform.SetParent(body, false);
+            slashObject.transform.localPosition = new Vector3(0f, 1f, 0f);
+            slashObject.AddComponent<MeshFilter>();
+            var slashRenderer = slashObject.AddComponent<MeshRenderer>();
+            slashRenderer.sharedMaterial = GetOrCreateMaterial("Slash", new Color(1f, 1f, 1f), UnlitShader);
+            slashRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            var slash = slashObject.AddComponent<SlashArc>();
+            slashObject.SetActive(false);
+
+            var attack = player.AddComponent<PlayerAttack>();
+            SetReference(attack, "input", reader);
+            SetReference(attack, "aim", aim);
+            SetReference(attack, "slashVisual", slash);
+
+            // HitFlash는 비활성 상태인 SlashArc를 건드리지 않는다.
+            player.AddComponent<HitFlash>();
+
+            // 적
+            Bullet bulletPrefab = GetOrCreateBulletPrefab();
+            var enemies = new GameObject("Enemies");
+            Health[] units =
+            {
+                playerHealth,
+                BuildGunner(enemies.transform, bulletPrefab, new Vector3(0f, 0f, 6.5f)),
+                BuildGunner(enemies.transform, bulletPrefab, new Vector3(-8f, 0f, -2f)),
+                BuildGunner(enemies.transform, bulletPrefab, new Vector3(8.5f, 0f, 1f)),
+            };
+
+            var director = new GameObject("Sandbox Director").AddComponent<SandboxDirector>();
+            SetReference(director, "player", playerHealth);
+            SetReferenceArray(director, "units", units);
+
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             Debug.Log("[OutlawKatana] 테스트 씬 생성 완료: " + ScenePath);
@@ -184,6 +227,83 @@ namespace OutlawKatana.Editor
             return player;
         }
 
+        private static Health BuildGunner(Transform parent, Bullet bulletPrefab, Vector3 position)
+        {
+            Material cloth = GetOrCreateMaterial("EnemyCloth", new Color(0.55f, 0.13f, 0.12f));
+            Material hat = GetOrCreateMaterial("EnemyHat", new Color(0.12f, 0.1f, 0.1f));
+            Material steel = GetOrCreateMaterial("Steel", new Color(0.85f, 0.88f, 0.92f));
+            Material lineMaterial = GetOrCreateMaterial("AimLine", new Color(1f, 0.1f, 0.1f), UnlitShader);
+
+            var gunner = new GameObject("Gunner");
+            gunner.transform.SetParent(parent, false);
+            gunner.transform.SetPositionAndRotation(position, Quaternion.LookRotation(-position.normalized, Vector3.up));
+
+            var collider = gunner.AddComponent<CapsuleCollider>();
+            collider.center = new Vector3(0f, 1f, 0f);
+            collider.height = 2f;
+            collider.radius = 0.4f;
+
+            CreateVisual(PrimitiveType.Capsule, "Torso", gunner.transform, cloth,
+                new Vector3(0f, 1f, 0f), new Vector3(0.8f, 1f, 0.8f));
+            CreateVisual(PrimitiveType.Cylinder, "Hat", gunner.transform, hat,
+                new Vector3(0f, 2f, 0f), new Vector3(1.1f, 0.04f, 1.1f));
+            CreateVisual(PrimitiveType.Cube, "Gun", gunner.transform, steel,
+                new Vector3(0f, 1.1f, 0.6f), new Vector3(0.1f, 0.1f, 0.7f));
+
+            var muzzle = new GameObject("Muzzle").transform;
+            muzzle.SetParent(gunner.transform, false);
+            muzzle.localPosition = new Vector3(0f, 1.1f, 1f);
+
+            var lineObject = new GameObject("AimLine");
+            lineObject.transform.SetParent(gunner.transform, false);
+            var line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.positionCount = 2;
+            line.widthMultiplier = 0.09f;
+            line.sharedMaterial = lineMaterial;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.enabled = false;
+
+            var health = gunner.AddComponent<Health>();
+            SetEnum(health, "team", (int)Team.Enemy);
+            SetFloat(health, "maxHealth", 3f);
+            gunner.AddComponent<HitFlash>();
+
+            var brain = gunner.AddComponent<GunnerEnemy>();
+            SetReference(brain, "bulletPrefab", bulletPrefab);
+            SetReference(brain, "muzzle", muzzle);
+            SetReference(brain, "aimLine", line);
+
+            return health;
+        }
+
+        private static Bullet GetOrCreateBulletPrefab()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Bullet>(BulletPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            GameObject bullet = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bullet.name = "Bullet";
+            bullet.transform.localScale = new Vector3(0.25f, 0.25f, 0.6f);
+            bullet.GetComponent<Collider>().isTrigger = true;
+            var renderer = bullet.GetComponent<Renderer>();
+            renderer.sharedMaterial = GetOrCreateMaterial("Bullet", new Color(1f, 0.85f, 0.3f), UnlitShader);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            var body = bullet.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            bullet.AddComponent<Bullet>();
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(bullet, BulletPath);
+            Object.DestroyImmediate(bullet);
+            return prefab.GetComponent<Bullet>();
+        }
+
         private static void CreateVisual(PrimitiveType type, string name, Transform parent, Material material,
             Vector3 localPosition, Vector3 localScale)
         {
@@ -206,7 +326,7 @@ namespace OutlawKatana.Editor
             box.GetComponent<Renderer>().sharedMaterial = material;
         }
 
-        private static Material GetOrCreateMaterial(string name, Color color)
+        private static Material GetOrCreateMaterial(string name, Color color, string shaderName = LitShader)
         {
             string path = MaterialFolder + "/" + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -215,14 +335,45 @@ namespace OutlawKatana.Editor
                 return material;
             }
 
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            material = new Material(Shader.Find(shaderName));
             material.SetColor("_BaseColor", color);
-            material.SetFloat("_Smoothness", 0f);
+            if (material.HasProperty("_Smoothness"))
+            {
+                material.SetFloat("_Smoothness", 0f);
+            }
+
             AssetDatabase.CreateAsset(material, path);
             return material;
         }
 
         private static void SetReference(Object target, string propertyName, Object value)
+        {
+            Modify(target, propertyName, property => property.objectReferenceValue = value);
+        }
+
+        private static void SetReferenceArray(Object target, string propertyName, Object[] values)
+        {
+            Modify(target, propertyName, property =>
+            {
+                property.arraySize = values.Length;
+                for (int i = 0; i < values.Length; i++)
+                {
+                    property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+                }
+            });
+        }
+
+        private static void SetEnum(Object target, string propertyName, int value)
+        {
+            Modify(target, propertyName, property => property.enumValueIndex = value);
+        }
+
+        private static void SetFloat(Object target, string propertyName, float value)
+        {
+            Modify(target, propertyName, property => property.floatValue = value);
+        }
+
+        private static void Modify(Object target, string propertyName, System.Action<SerializedProperty> change)
         {
             var serialized = new SerializedObject(target);
             SerializedProperty property = serialized.FindProperty(propertyName);
@@ -232,7 +383,7 @@ namespace OutlawKatana.Editor
                 return;
             }
 
-            property.objectReferenceValue = value;
+            change(property);
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

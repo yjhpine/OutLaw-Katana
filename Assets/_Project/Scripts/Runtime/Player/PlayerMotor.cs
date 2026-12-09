@@ -16,7 +16,26 @@ namespace OutlawKatana
         private Vector3 planarVelocity;
         private float verticalVelocity;
 
+        /// <summary>현재 활성화된 플레이어. 적이 목표를 찾을 때 쓴다.</summary>
+        public static PlayerMotor Current { get; private set; }
+
         public Vector3 Velocity => planarVelocity;
+
+        private void OnEnable()
+        {
+            Current = this;
+        }
+
+        private void OnDisable()
+        {
+            if (Current == this)
+            {
+                Current = null;
+            }
+
+            planarVelocity = Vector3.zero;
+            verticalVelocity = 0f;
+        }
 
         private void Awake()
         {

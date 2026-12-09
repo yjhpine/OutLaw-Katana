@@ -17,6 +17,12 @@ namespace OutlawKatana
         /// <summary>지면 위 조준 방향(정규화).</summary>
         public Vector3 Direction { get; private set; } = Vector3.forward;
 
+        /// <summary>몸체를 즉시 조준 방향으로 돌린다.</summary>
+        public void SnapBody()
+        {
+            body.rotation = Quaternion.LookRotation(Direction, Vector3.up);
+        }
+
         private void Update()
         {
             Vector2 stick = input.AimStick;
