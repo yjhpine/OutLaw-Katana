@@ -1,0 +1,9 @@
+{
+    "name": "OutlawKatana.Runtime",
+    "rootNamespace": "OutlawKatana",
+    "references": [
+        "Unity.InputSystem",
+        "Unity.Cinemachine"
+    ],
+    "autoReferenced": true
+}

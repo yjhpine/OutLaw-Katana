@@ -21,3 +21,8 @@
 - 변경 전에 관련 없는 씬, 게임 오브젝트, 컴포넌트, 에셋을 조사하지 않는다.
 - 코드 변경 후에는 Unity MCP를 주로 컴파일, 콘솔 및 런타임 검증에 사용한다.
 - 작업을 마칠 때 변경한 내용과 실제로 확인한 결과를 남긴다.
+
+## 프로젝트 구조
+
+- Unity 6.3 LTS(6000.3), URP, Input System(신규 입력만 사용), Cinemachine 3을 쓴다. Unity 프로젝트 루트는 저장소 루트다.
+- 직접 만든 에셋은 `Assets/_Project/` 아래에 둔다. 런타임 코드는 `Scripts/Runtime`(어셈블리 `OutlawKatana.Runtime`, 네임스페이스 `OutlawKatana`)에 둔다.
