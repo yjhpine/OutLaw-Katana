@@ -22,7 +22,7 @@ namespace OutlawKatana
         [SerializeField] private Material parryTracerMaterial;
 
         [Header("조준")]
-        [SerializeField] private float engageRange = 16f;
+        [SerializeField] private float engageRange = 12f;
         [Tooltip("조준선이 켜진 채 유지되는 시간.")]
         [SerializeField] private float steadyTime = 1f;
         [Tooltip("발사 직전 조준선이 점멸하는 시간.")]
@@ -79,7 +79,7 @@ namespace OutlawKatana
             switch (state)
             {
                 case State.Idle:
-                    if (distance <= engageRange)
+                    if (distance <= engageRange && CanSee(player.transform))
                     {
                         Enter(State.Aiming);
                     }
@@ -130,6 +130,16 @@ namespace OutlawKatana
             bool blinking = timer >= steadyTime;
             bool visible = !blinking || Mathf.FloorToInt((timer - steadyTime) * blinkRate * 2f) % 2 == 0;
             DrawAimLine(visible);
+        }
+
+        // 벽 너머의 플레이어에게는 조준을 시작하지 않는다.
+        private bool CanSee(Transform target)
+        {
+            Vector3 eye = transform.position + Vector3.up * 1.1f;
+            Vector3 targetPoint = target.position + Vector3.up * 1.1f;
+
+            return !Physics.Linecast(eye, targetPoint, out RaycastHit hit, sightMask, QueryTriggerInteraction.Ignore)
+                || hit.transform.IsChildOf(target);
         }
 
         private void DrawAimLine(bool visible)

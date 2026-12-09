@@ -9,7 +9,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace OutlawKatana.Editor
 {
-    /// <summary>URP 에셋과 테스트 씬을 메뉴에서 생성한다. 여러 번 실행해도 안전하다.</summary>
+    /// <summary>URP 에셋, 적 프리팹, 게임 씬을 메뉴에서 생성한다. 여러 번 실행해도 안전하다.</summary>
     public static class ProjectSetup
     {
         private const string Root = "Assets/_Project";
@@ -19,7 +19,10 @@ namespace OutlawKatana.Editor
         private const string RendererPath = SettingsFolder + "/URP_Renderer.asset";
         private const string PipelinePath = SettingsFolder + "/URP_Asset.asset";
         private const string InputPath = Root + "/Input/GameInput.inputactions";
-        private const string ScenePath = SceneFolder + "/Sandbox.unity";
+        private const string ScenePath = SceneFolder + "/Game.unity";
+        private const string PrefabFolder = Root + "/Prefabs";
+        private const string GunnerPath = PrefabFolder + "/Gunner.prefab";
+        private const string BossPath = PrefabFolder + "/GunnerBoss.prefab";
         private const string LitShader = "Universal Render Pipeline/Lit";
         private const string UnlitShader = "Universal Render Pipeline/Unlit";
 
@@ -31,7 +34,7 @@ namespace OutlawKatana.Editor
         public static void RunAll()
         {
             ConfigureUrp();
-            BuildSandboxScene();
+            BuildGameScene();
         }
 
         [MenuItem("OutlawKatana/Setup/1. Configure URP")]
@@ -68,8 +71,8 @@ namespace OutlawKatana.Editor
             Debug.Log("[OutlawKatana] URP 설정 완료: " + PipelinePath);
         }
 
-        [MenuItem("OutlawKatana/Setup/2. Build Sandbox Scene")]
-        public static void BuildSandboxScene()
+        [MenuItem("OutlawKatana/Setup/2. Build Game Scene")]
+        public static void BuildGameScene()
         {
             var inputAsset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputPath);
             if (inputAsset == null)
@@ -85,6 +88,7 @@ namespace OutlawKatana.Editor
 
             EnsureFolder(MaterialFolder);
             EnsureFolder(SceneFolder);
+            EnsureFolder(PrefabFolder);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -95,22 +99,6 @@ namespace OutlawKatana.Editor
             light.type = LightType.Directional;
             light.shadows = LightShadows.Soft;
             light.color = new Color(1f, 0.95f, 0.84f);
-
-            // 지면과 임시 장애물
-            Material sand = GetOrCreateMaterial("Sand", new Color(0.76f, 0.6f, 0.42f));
-            Material wood = GetOrCreateMaterial("Wood", new Color(0.45f, 0.29f, 0.17f));
-
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.localScale = new Vector3(4f, 1f, 4f);
-            ground.GetComponent<Renderer>().sharedMaterial = sand;
-
-            var props = new GameObject("Props");
-            CreateBox(props.transform, wood, new Vector3(4f, 0.5f, 3f), Vector3.one, 15f);
-            CreateBox(props.transform, wood, new Vector3(4.9f, 0.5f, 4.1f), Vector3.one, -10f);
-            CreateBox(props.transform, wood, new Vector3(-5f, 0.75f, 2f), new Vector3(1.5f, 1.5f, 1.5f), 30f);
-            CreateBox(props.transform, wood, new Vector3(-3f, 0.5f, -4f), new Vector3(3f, 1f, 0.4f), 0f);
-            CreateBox(props.transform, wood, new Vector3(6f, 0.5f, -3f), new Vector3(0.4f, 1f, 3f), 0f);
 
             // 플레이어
             GameObject player = BuildPlayer(out Transform body);
@@ -127,7 +115,7 @@ namespace OutlawKatana.Editor
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 100f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.18f, 0.13f, 0.12f);
+            camera.backgroundColor = new Color(0.1f, 0.07f, 0.07f);
             cameraObject.AddComponent<AudioListener>();
             cameraObject.AddComponent<CinemachineBrain>();
             var pixelCamera = cameraObject.AddComponent<PixelCamera>();
@@ -142,7 +130,7 @@ namespace OutlawKatana.Editor
             var follow = followObject.AddComponent<CinemachineFollow>();
             follow.FollowOffset = followOffset;
 
-            // 컴포넌트 연결
+            // 플레이어 컴포넌트 연결
             var reader = player.AddComponent<PlayerInputReader>();
             SetReference(reader, "actions", inputAsset);
 
@@ -155,7 +143,6 @@ namespace OutlawKatana.Editor
             SetReference(aim, "pixelCamera", pixelCamera);
             SetReference(aim, "body", body);
 
-            // 전투
             var playerHealth = player.AddComponent<Health>();
             SetEnum(playerHealth, "team", (int)Team.Player);
             SetFloat(playerHealth, "maxHealth", 5f);
@@ -178,23 +165,25 @@ namespace OutlawKatana.Editor
             // HitFlash는 비활성 상태인 SlashArc를 건드리지 않는다.
             player.AddComponent<HitFlash>();
 
-            // 적
-            var enemies = new GameObject("Enemies");
-            Health[] units =
-            {
-                playerHealth,
-                BuildGunner(enemies.transform, new Vector3(0f, 0f, 6.5f)),
-                BuildGunner(enemies.transform, new Vector3(-8f, 0f, -2f)),
-                BuildGunner(enemies.transform, new Vector3(8.5f, 0f, 1f)),
-            };
+            // 게임 흐름. 구역은 실행 중에 GameFlow가 만든다.
+            var flow = new GameObject("Game Flow").AddComponent<GameFlow>();
+            SetReference(flow, "player", playerHealth);
+            SetReference(flow, "gunnerPrefab", BuildGunnerPrefab(GunnerPath, 1f, 3f, 1.5f));
+            SetReference(flow, "bossPrefab", BuildGunnerPrefab(BossPath, 1.5f, 12f, 0.8f));
+            SetReference(flow, "kit.ground", GetOrCreateMaterial("Sand", new Color(0.76f, 0.6f, 0.42f)));
+            SetReference(flow, "kit.wall", GetOrCreateMaterial("Wall", new Color(0.36f, 0.25f, 0.2f)));
+            SetReference(flow, "kit.prop", GetOrCreateMaterial("Wood", new Color(0.45f, 0.29f, 0.17f)));
+            SetReference(flow, "kit.portalOpen", GetOrCreateMaterial("PortalOpen", new Color(0.3f, 1f, 0.55f), UnlitShader));
+            SetReference(flow, "kit.portalLocked", GetOrCreateMaterial("PortalLocked", new Color(0.9f, 0.2f, 0.2f), UnlitShader));
 
-            var director = new GameObject("Sandbox Director").AddComponent<SandboxDirector>();
-            SetReference(director, "player", playerHealth);
-            SetReferenceArray(director, "units", units);
+            var hud = flow.gameObject.AddComponent<GameHud>();
+            SetReference(hud, "flow", flow);
+            SetReference(hud, "player", playerHealth);
+            SetReference(hud, "pixelCamera", pixelCamera);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            Debug.Log("[OutlawKatana] 테스트 씬 생성 완료: " + ScenePath);
+            Debug.Log("[OutlawKatana] 게임 씬 생성 완료: " + ScenePath);
         }
 
         private static GameObject BuildPlayer(out Transform body)
@@ -223,16 +212,16 @@ namespace OutlawKatana.Editor
             return player;
         }
 
-        private static Health BuildGunner(Transform parent, Vector3 position)
+        // 거너 프리팹을 만든다. 보스는 같은 구성에 크기, 체력, 발사 간격만 다르다.
+        private static GunnerEnemy BuildGunnerPrefab(string path, float scale, float maxHealth, float cooldown)
         {
             Material cloth = GetOrCreateMaterial("EnemyCloth", new Color(0.55f, 0.13f, 0.12f));
             Material hat = GetOrCreateMaterial("EnemyHat", new Color(0.12f, 0.1f, 0.1f));
             Material steel = GetOrCreateMaterial("Steel", new Color(0.85f, 0.88f, 0.92f));
             Material lineMaterial = GetOrCreateMaterial("AimLine", new Color(1f, 0.1f, 0.1f), UnlitShader);
 
-            var gunner = new GameObject("Gunner");
-            gunner.transform.SetParent(parent, false);
-            gunner.transform.SetPositionAndRotation(position, Quaternion.LookRotation(-position.normalized, Vector3.up));
+            var gunner = new GameObject(Path.GetFileNameWithoutExtension(path));
+            gunner.transform.localScale = Vector3.one * scale;
 
             var collider = gunner.AddComponent<CapsuleCollider>();
             collider.center = new Vector3(0f, 1f, 0f);
@@ -263,7 +252,7 @@ namespace OutlawKatana.Editor
 
             var health = gunner.AddComponent<Health>();
             SetEnum(health, "team", (int)Team.Enemy);
-            SetFloat(health, "maxHealth", 3f);
+            SetFloat(health, "maxHealth", maxHealth);
             gunner.AddComponent<HitFlash>();
 
             var brain = gunner.AddComponent<GunnerEnemy>();
@@ -273,8 +262,11 @@ namespace OutlawKatana.Editor
                 GetOrCreateMaterial("Tracer", new Color(1f, 0.85f, 0.3f), UnlitShader));
             SetReference(brain, "parryTracerMaterial",
                 GetOrCreateMaterial("ParryTracer", new Color(0.6f, 0.95f, 1f), UnlitShader));
+            SetFloat(brain, "cooldown", cooldown);
 
-            return health;
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(gunner, path);
+            Object.DestroyImmediate(gunner);
+            return prefab.GetComponent<GunnerEnemy>();
         }
 
         private static void CreateVisual(PrimitiveType type, string name, Transform parent, Material material,
@@ -287,16 +279,6 @@ namespace OutlawKatana.Editor
             visual.transform.localPosition = localPosition;
             visual.transform.localScale = localScale;
             visual.GetComponent<Renderer>().sharedMaterial = material;
-        }
-
-        private static void CreateBox(Transform parent, Material material, Vector3 position, Vector3 scale, float yaw)
-        {
-            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            box.name = "Box";
-            box.transform.SetParent(parent, false);
-            box.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-            box.transform.localScale = scale;
-            box.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private static Material GetOrCreateMaterial(string name, Color color, string shaderName = LitShader)
@@ -322,18 +304,6 @@ namespace OutlawKatana.Editor
         private static void SetReference(Object target, string propertyName, Object value)
         {
             Modify(target, propertyName, property => property.objectReferenceValue = value);
-        }
-
-        private static void SetReferenceArray(Object target, string propertyName, Object[] values)
-        {
-            Modify(target, propertyName, property =>
-            {
-                property.arraySize = values.Length;
-                for (int i = 0; i < values.Length; i++)
-                {
-                    property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
-                }
-            });
         }
 
         private static void SetEnum(Object target, string propertyName, int value)
